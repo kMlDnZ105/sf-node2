@@ -205,8 +205,8 @@ class YerIstasyonuUygulamasi:
             "son_ack": "HAZIR", "rssi": -67, "snr": 11.8, "tx_guc_dbm": 20
         }
 
-        self.ev_lat = 39.98044
-        self.ev_lon = 32.71720
+        self.ev_lat = 39.0   # PLACEHOLDER: kendi konumunuzu haritadan "Ev Yap" ile ayarlayin
+        self.ev_lon = 35.0
         self.ev_alt = 0.0
         self.son_lat = None
         self.son_lon = None
@@ -687,7 +687,7 @@ class YerIstasyonuUygulamasi:
         if HARITA_MODULU_VAR:
             self.analiz_map = tkintermapview.TkinterMapView(self.alt_sekme_harita, corner_radius=0)
             self.analiz_map.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
-            self.analiz_map.set_position(39.98044, 32.71720)
+            self.analiz_map.set_position(39.0, 35.0)
             self.analiz_map.set_zoom(14)
 
         tablo_cerceve = tk.Frame(self.alt_sekme_tablo, bg="#0d1117")

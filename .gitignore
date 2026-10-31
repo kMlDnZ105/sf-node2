@@ -1,10 +1,8 @@
-.DS_Store
-Thumbs.db
-*.pyc
 __pycache__/
-.idea/
-.vscode/
-*.bak
-_extract/
-.env
-.env.*
+*.pyc
+# Ham ucus/yer istasyonu loglari (konum icerebilir) depoya girmesin
+yer_istasyonu_*.csv
+yer_istasyonu_telemetri_*.csv
+*.log
+sd/
+!data/*.csv

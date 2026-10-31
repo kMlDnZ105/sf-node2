@@ -1,6 +1,6 @@
 """Uydu uçuş döngüsü — Kat 1 Pico.
 
-Thonny: firmware/satellite içindeki tüm .py dosyalarını Pico'ya yükle, sonra çalıştır.
+Thonny: sat/ içindeki tüm .py dosyalarını Pico'ya yükle, sonra çalıştır.
 """
 
 from machine import Pin, reset

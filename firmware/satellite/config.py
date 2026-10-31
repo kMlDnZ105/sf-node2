@@ -1,8 +1,4 @@
-"""Kat 1 Pico — omurga pinleri ve I2C adresleri.
-
-Güç yazılımda yok. Panel dizisi Mini360 buck'tan geçer, sonra TP4056'ya girer:
-8 hücre, 40 mm x 40 mm, 1.5 V / 100 mAh, 4 seri x 2 paralel.
-"""
+"""Kat 1 Pico — gerçek omurga pinleri ve I2C adresleri (20 km Maksimum Menzil)."""
 
 # --- I2C0 (omurga Pin 5/6) ---
 I2C_ID = 0
