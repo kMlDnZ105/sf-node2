@@ -1,4 +1,5 @@
 import os
+import time
 from machine import Pin, SPI
 import config
 import sdcard
@@ -7,18 +8,44 @@ import sdcard
 class SdLogger:
     def __init__(self):
         self.ok = False
+        try:
+            os.umount(config.SD_MOUNT)
+        except OSError:
+            pass
+
+        cs = Pin(config.SD_CS, Pin.OUT, value=1)
         spi = SPI(
             config.SPI_SD_ID,
-            baudrate=1_000_000,
+            baudrate=100_000,
             polarity=0,
             phase=0,
             sck=Pin(config.SD_SCK),
             mosi=Pin(config.SD_MOSI),
             miso=Pin(config.SD_MISO),
         )
-        cs = Pin(config.SD_CS, Pin.OUT)
-        self.sd = sdcard.SDCard(spi, cs)
-        os.mount(self.sd, config.SD_MOUNT)
+
+        # Guc oturma ve soft-reboot sonrasi SD toparlanma suresi
+        time.sleep_ms(250)
+
+        last_err = None
+        for _ in range(5):
+            try:
+                cs.value(1)
+                spi.init(baudrate=100_000)
+                spi.write(b"\xff" * 16)  # 128 bos saat darbesi (SD SPI uyandirma)
+                self.sd = sdcard.SDCard(spi, cs)
+                spi.init(baudrate=1_000_000)
+                os.mount(self.sd, config.SD_MOUNT)
+                last_err = None
+                break
+            except Exception as e:
+                last_err = e
+                cs.value(1)
+                time.sleep_ms(200)
+
+        if last_err is not None:
+            raise last_err
+
         self.path = config.SD_MOUNT + "/tlm.csv"
         try:
             os.stat(self.path)
