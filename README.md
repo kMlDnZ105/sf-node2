@@ -346,3 +346,26 @@ Li-Po için koruma devreli şarj modülü kullanın ve düşük sıcaklıkta şa
 ## Lisans
 
 Kod [MIT](LICENSE) lisansıyla paylaşılmıştır. Üçüncü taraf notları için [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md) dosyasına bakın.
+
+## Faz 2 — Donanım Doğrulama ve Çift Yönlü Haberleşme (Tamamlandı)
+
+### Donanım Düzeltmeleri
+- **MicroSD Güç Hattı:** Pil çalışmasında (`RBF` açık, USB çıkık) SD kartın düşmesine yol açan `VBUS` beslemesi iptal edildi; modül regülatörü baypas edilerek Pico `3V3(OUT)` (Pin 36) hattından doğrudan regüleli `3.3 V` beslemeye alındı.
+- **LDR Girişleri (`ADS1115`):** Tüm kanallara `1 kΩ` pull-down dirençleri eklendi; boş kanalların `0 mV` sabitliği ve takılı kanalların ışık tepkisi (`~10 mV → 2360 mV`) doğrulandı.
+
+### Yazılım ve Protokol Düzeltmeleri
+- **Uydu (`sat/main.py`, `sat/logger.py`):**
+  - SF12 yayın süresi (`~2.3 s`) nedeniyle uplink komutlarının havada çarpışmasını önlemek için her yayın sonrası `2100 ms` senkron RX dinleme penceresi eklendi ve `BEACON`/`TLM` paketlerinin ardışık çakışması giderildi.
+  - SD başlatma sekansı `100 kHz` başlangıç hızı, `CS=HIGH` uyandırma darbeleri ve 5 yeniden deneme ile hem pil hem soft-reboot için kararlı hâle getirildi.
+- **Yer İstasyonu (`gs/main.py`):**
+  - Tek yönlü metin çıktısı yerine çift yönlü `RX <hex> <rssi> <snr>` / `TX <hex>` seri köprüsü eklendi.
+  - `SX1278` donanım `PayloadCrcError` (`0x20`) kontrolü aktif edilerek bozuk RF paketleri PC'ye ulaşmadan elendi.
+- **Görev Kontrol Arayüzü (`pc/mission_control_v4_4.py`):**
+  - Protokol çözücü `protocol.py` ile birebir eşitlendi (`Big-Endian` paket yapısı + zorunlu `XOR` checksum doğrulaması).
+  - Sahte konum ve harita sıçramalarını engellemek için `flags & 0x40`, `sats >= 4` ve 2 paket doğrulamalı mesafe/hız filtresi eklendi.
+  - Analiz sekmesine uydunun `/sd/tlm.csv` formatı ve filtrelenmiş harita rota çizimi eklendi.
+
+### Doğrulama Özeti (Pil Beslemesi — `1S Li-Po`, 433 MHz SF12)
+- **Güç & Telemetri:** `3.73–3.78 V`, `+75–93 mA`, tüm alt sistem bayrakları `0xFF` (8/8 OK), `0%` paket kaybı.
+- **SD Kayıt:** Pilden açılışta `/sd/tlm.csv` kaydı ve soft-reboot sonrası yeniden bağlanma doğrulandı.
+- **Çift Yönlü Uplink (5/5 ACK):** `PING`, `SET_MODE (SAFE / NOMINAL)` ve `GET_TLM` komutlarına `~2.26 s` gidiş-dönüş süresiyle `ACK` alındı.
