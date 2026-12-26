@@ -6,3 +6,13 @@ yer_istasyonu_telemetri_*.csv
 *.log
 sd/
 !data/*.csv
+# Telemetri ve SD kart logları (kişisel GPS konumu içerebilir)
+*.csv
+*.log
+
+# Python / OS geçici dosyaları
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db
