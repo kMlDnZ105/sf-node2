@@ -24,7 +24,7 @@ LORA_FREQ_HZ = 433_000_000
 LORA_TX_DBM = 20  # 20 dBm (Maksimum çıkış gücü)
 LORA_SF = 12      # 20 km saha testi için maksimum menzil (SF12)
 LORA_BW = 125000  # 125 kHz Bant Genişliği
-LORA_CR = 8       # 4/8 Error Coding (Gürültüye dayanıklılık)
+LORA_CR = 5       # 4/5 Error Coding (0x1D = 0x72)
 
 # --- SPI0 MicroSD (omurgaya girmez) ---
 SPI_SD_ID = 0
@@ -46,9 +46,9 @@ ADDR_BMP580 = 0x47
 ADDR_ADS1115 = 0x48
 ADDR_MPU6050 = 0x69  # AD0 = 3V3
 
-# --- uçuş zamanlama ---
-BEACON_PERIOD_MS = 5000
-TLM_PERIOD_MS = 2000
+# --- uçuş zamanlama (%10 altı görev çevrimi) ---
+BEACON_PERIOD_MS = 24000
+TLM_PERIOD_MS = 46000
 LOG_PERIOD_MS = 2000
 START_MODE = 1  # 0 SAFE, 1 NOMINAL
 INA219_SHUNT_OHM = 0.1
