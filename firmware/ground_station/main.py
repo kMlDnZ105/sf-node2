@@ -10,7 +10,7 @@ except ImportError:
 
 
 class SX1278:
-    def __init__(self, spi, cs, rst, dio0, freq_hz=433000000, tx_dbm=20, sf=12, bw_code=7, cr=8):
+    def __init__(self, spi, cs, rst, dio0, freq_hz=433000000, tx_dbm=20, sf=12, bw_code=7, cr=5):
         self.rssi = 0
         self.snr = 0.0
         self.crc_err_count = 0
@@ -31,9 +31,9 @@ class SX1278:
         self._w(0x0E, 0x00)
         self._w(0x0F, 0x00)
 
-        # Uydu sx1278.py ile birebir ayni RF kayitlari
+        # Uydu sx1278.py ile birebir ayni RF kayitlari (BW=125kHz, CR=4/5 -> 0x72)
         cr_bits = max(1, min(4, cr - 4)) << 1
-        self._w(0x1D, (bw_code << 4) | cr_bits | 0x02)
+        self._w(0x1D, (bw_code << 4) | cr_bits)
         self._w(0x1E, (sf << 4) | 0x04)
         ldr_opt = 0x08 if sf >= 11 else 0x00
         self._w(0x26, 0x04 | ldr_opt)
@@ -159,7 +159,7 @@ lora = SX1278(
     tx_dbm=20,
     sf=12,
     bw_code=7,
-    cr=8,
+    cr=5,
 )
 
 poller = select.poll()
