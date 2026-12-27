@@ -1,3 +1,4 @@
+
 # mission_control_v4_4.py - SF NODE 2 Gorev Kontrol (v4.4 - Birebir Protokol & Cift Yonlu Uplink)
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
@@ -71,6 +72,7 @@ def paket_olustur(type_id, payload=b""):
 
 
 def bayrak_metni(flags):
+    aktif = [ad for bit, ad in FLAG_BITLERI if flags & (1 << bit)]
     eksik = [ad for bit, ad in FLAG_BITLERI if not (flags & (1 << bit))]
     if not eksik:
         return f"0x{flags:02X} (8/8 TAMAM)"
@@ -174,6 +176,7 @@ class GpsFiltresi:
             self.aday = None
             return True, "OK"
 
+        # Buyuk sicrama: once aday olarak sakla; sonraki paket bu adaya yakinsa gercek konumdur
         if self.aday is not None:
             aday_mesafe = haversine_mesafe_m(self.aday[0], self.aday[1], lat, lon)
             if aday_mesafe <= self.maks_anlik_sicrama_m:
@@ -199,7 +202,7 @@ class YerIstasyonuUygulamasi:
         self.ser = None
         self.bagli = False
         self.veri_kuyrugu = queue.Queue()
-        self.bekleyen_komut = None
+        self.bekleyen_komut = None  # (etiket, payload_bytes)
         self.son_komut_zamani = 0.0
         self.son_komut_adi = None
         self.son_rx_zamani = 0.0
@@ -221,8 +224,8 @@ class YerIstasyonuUygulamasi:
             "son_ack": "HAZIR", "rssi": 0, "snr": 0.0,
         }
 
-        self.ev_lat = 39.0  # Haritadan "Ev (0m) Yap" ile güncelleyin
-        self.ev_lon = 35.0
+        self.ev_lat = 39.9805
+        self.ev_lon = 32.7175
         self.son_lat = None
         self.son_lon = None
         self.rota_noktalari = []
@@ -658,9 +661,9 @@ class YerIstasyonuUygulamasi:
                 self.son_durum["mode"] = payload[1]
                 ek = f" -> {'NOMINAL' if payload[1] == MODE_NOMINAL else 'SAFE'}"
             durum_str = "ACK" if pkt_type == TYPE_ACK else "NACK"
+            self.son_durum["pkt_tip"] = durum_str
             gecikme = int((time.time() - self.son_komut_zamani) * 1000) if self.son_komut_zamani else 0
             mesaj = f"{durum_str}: {cmd_ad}{ek} ({gecikme} ms)"
-            self.son_durum["pkt_tip"] = durum_str
             self.son_durum["son_ack"] = mesaj
             self.lbl_ack.configure(text=mesaj, fg="#3fb950" if pkt_type == TYPE_ACK else "#f85149")
             self._log_yaz(f"[UYDU {mesaj}] RSSI:{self.son_durum['rssi']} dBm SNR:{self.son_durum['snr']:.1f} dB", "ack")
@@ -756,10 +759,10 @@ class YerIstasyonuUygulamasi:
             messagebox.showwarning("Bağlantı Yok", "Önce Yer İstasyonu COM portuna bağlanın.")
             return
 
-        if time.time() - self.son_rx_zamani < 4.5:
-            self.bekleyen_komut = (ad, payload)
-            self.lbl_ack.configure(text=f"KUYRUKTA: {ad} (RX penceresi bekleniyor)", fg="#d29922")
-            self._log_yaz(f"[UPLINK KUYRUK] {ad} bir sonraki downlink bitince gönderilecek...", "cmd")
+        # Paket yeni bittiyse (<150 ms) uydu listen() moduna otursun diye kisa bekle, yoksa hemen gonder
+        gecen = time.time() - self.son_rx_zamani
+        if gecen < 0.15:
+            self.root.after(150, lambda a=ad, p=payload: self._uplink_gonder_simdi(a, p))
         else:
             self._uplink_gonder_simdi(ad, payload)
 
@@ -830,6 +833,7 @@ class YerIstasyonuUygulamasi:
             self.analiz_sutunlari = list(okuyucu.fieldnames or [])
             self.analiz_verileri = [dict(r) for r in okuyucu]
         elif ilk.startswith("uptime,"):
+            # Doğrudan uydunun /sd/tlm.csv formatı!
             okuyucu = csv.DictReader(satirlar)
             self.analiz_sutunlari = [
                 "Uptime_s", "Mod", "V_Bat_V", "I_Yuk_mA", "Guc_W",
@@ -901,6 +905,7 @@ class YerIstasyonuUygulamasi:
         tlora = [guvenli_float(d.get("T_LoRa_C")) for d in v if guvenli_float(d.get("T_LoRa_C")) is not None]
         tbat = [guvenli_float(d.get("T_Batarya_C")) for d in v if guvenli_float(d.get("T_Batarya_C")) is not None]
 
+        # Analiz GPS filtresi ve harita çizimi
         f_gps = GpsFiltresi()
         rota = []
         for idx, d in enumerate(v):
@@ -1076,6 +1081,7 @@ class YerIstasyonuUygulamasi:
                 self._log_yaz(f"[YER İSTASYONU] {satir}", "cmd" if satir.startswith("TXOK") else "err")
                 continue
 
+            # Format: "RX <hex> <rssi> <snr>" veya icinde aa55 hex bulunan satir
             eslesme = re.search(r"(aa55[0-9a-fA-F]+)", satir, re.IGNORECASE)
             if eslesme:
                 hex_str = eslesme.group(1)
@@ -1084,6 +1090,7 @@ class YerIstasyonuUygulamasi:
                 snr = float(kalan[1]) if len(kalan) >= 2 and guvenli_float(kalan[1]) is not None else self.son_durum["snr"]
 
                 if self._binary_hex_coz(hex_str, rssi, snr):
+                    # Uydu yayini yeni bitirdi ve listen() moduna gecti -> 150 ms sonra bekleyen komutu atesle
                     if self.bekleyen_komut is not None:
                         ad, payload = self.bekleyen_komut
                         self.bekleyen_komut = None
@@ -1162,9 +1169,10 @@ class YerIstasyonuUygulamasi:
                 "rx_fast",
             )
 
+        ack_mi = d["pkt_tip"] in ("ACK", "NACK")
         self.csv_yazici.writerow([
             datetime.now().strftime("%H:%M:%S.%f")[:-3],
-            rssi, snr, d["pkt"], d["seq"], d["pkt_tip"], d["up_s"],
+            rssi, snr, "" if ack_mi else d["pkt"], "" if ack_mi else d["seq"], d["pkt_tip"], d["up_s"],
             mod_ad, f"0x{d['bayrak']:02X}", d["v_bat"], d["i_yuk"], d["guc_w"], yuzde,
             d["t_bat"], d["t_lora"], d["t_imu"],
             d["p_pa"], d["baro_alt"], d["deniz_alt_asl"],
